@@ -1,0 +1,11 @@
+[
+  {"question": "How many days of annual leave do full-time employees get?", "expected_source": "hr_policy_en.md", "expected_text": "21"},
+  {"question": "When do I need a medical report for sick leave?", "expected_source": "hr_policy_en.md", "expected_text": "2"},
+  {"question": "Can I work remotely in my first month?", "expected_source": "hr_policy_en.md", "expected_text": "3"},
+  {"question": "Who approves an expense claim above 500 JOD?", "expected_source": "hr_policy_en.md", "expected_text": "director"},
+  {"question": "كم حرف لازم تكون كلمة المرور؟", "expected_source": "it_security_ar.md", "expected_text": "12"},
+  {"question": "كل قديش لازم أغير كلمة المرور؟", "expected_source": "it_security_ar.md", "expected_text": "90"},
+  {"question": "هل مسموح أرفع بيانات العملاء على ChatGPT؟", "expected_source": "it_security_ar.md", "expected_text": "يمنع"},
+  {"question": "خلال كم لازم أبلغ عن اختراق؟", "expected_source": "it_security_ar.md", "expected_text": "ساعة"},
+  {"question": "What is the capital of Brazil?", "expected_source": null, "expected_text": null}
+]
