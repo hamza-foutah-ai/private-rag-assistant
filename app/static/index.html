@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private RAG Assistant</title>
+<style>
+  :root { --bg:#0f1720; --card:#17212c; --line:#26323f; --text:#e6edf3; --muted:#8b98a5; --accent:#2fb380; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .pill.ok { color:var(--accent); border-color:var(--accent); }
+  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1200px; margin:auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:14px; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  input, textarea, button { font:inherit; }
+  input[type=text], input[type=password], textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  button { background:var(--accent); color:#04140d; border:0; border-radius:8px; padding:10px 14px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  ul { list-style:none; padding:0; margin:12px 0 0; }
+  li { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  li button { background:transparent; color:var(--muted); padding:0 4px; }
+  #chat { min-height:320px; max-height:60vh; overflow:auto; display:flex; flex-direction:column; gap:12px; margin-bottom:12px; }
+  .msg { padding:12px; border-radius:8px; white-space:pre-wrap; line-height:1.6; }
+  .q { background:#1d3a2f; align-self:flex-end; max-width:85%; }
+  .a { background:var(--bg); border:1px solid var(--line); }
+  .meta { font-size:12px; color:var(--muted); margin-top:8px; }
+  .src { font-size:12px; color:var(--muted); border-left:2px solid var(--accent); padding-left:8px; margin-top:6px; }
+  form.ask { display:flex; gap:8px; }
+  .small { font-size:12px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔒 Private RAG Assistant</h1>
+  <span id="status" class="pill">checking…</span>
+  <span class="pill">runs 100% on-premise</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Documents</h2>
+    <input type="file" id="file" accept=".pdf,.txt,.md,.docx">
+    <p class="small">PDF, Word, TXT, Markdown · Arabic &amp; English</p>
+    <button id="upload">Upload &amp; index</button>
+    <ul id="docs"></ul>
+    <h2 style="margin-top:20px">API key</h2>
+    <input type="password" id="key" placeholder="only if API_KEY is set">
+  </section>
+  <section class="card">
+    <h2>Ask your documents</h2>
+    <div id="chat"></div>
+    <form class="ask" id="askForm">
+      <input type="text" id="question" dir="auto" placeholder="اسأل بالعربي أو بالإنجليزي… / Ask in Arabic or English…" autocomplete="off">
+      <button id="send">Ask</button>
+    </form>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const keyStore = {
+  get() { try { return sessionStorage.getItem("apiKey") || ""; } catch { return ""; } },
+  set(v) { try { sessionStorage.setItem("apiKey", v); } catch {} },
+};
+$("key").value = keyStore.get();
+$("key").addEventListener("change", (e) => { keyStore.set(e.target.value); loadDocs(); });
+
+async function api(path, options = {}) {
+  options.headers = { ...(options.headers || {}), "X-API-Key": $("key").value };
+  const res = await fetch(path, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || res.statusText);
+  return body;
+}
+
+async function checkHealth() {
+  try {
+    const h = await api("/health");
+    $("status").textContent = h.status === "ok" ? "models ready" : "model server not ready";
+    $("status").className = "pill" + (h.status === "ok" ? " ok" : "");
+  } catch { $("status").textContent = "offline"; $("status").className = "pill"; }
+}
+
+async function loadDocs() {
+  try {
+    const { documents } = await api("/documents");
+    $("docs").innerHTML = "";
+    for (const [name, chunks] of Object.entries(documents)) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span dir="auto"></span><span><small></small> <button title="delete">✕</button></span>`;
+      li.querySelector("span").textContent = name;
+      li.querySelector("small").textContent = `${chunks} chunks`;
+      li.querySelector("button").onclick = async () => { await api(`/documents/${encodeURIComponent(name)}`, { method: "DELETE" }); loadDocs(); };
+      $("docs").appendChild(li);
+    }
+  } catch (e) { $("docs").innerHTML = `<li>${e.message}</li>`; }
+}
+
+$("upload").onclick = async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  $("upload").disabled = true; $("upload").textContent = "Indexing…";
+  try { await api("/documents", { method: "POST", body: fd }); $("file").value = ""; loadDocs(); }
+  catch (e) { alertInChat(e.message); }
+  finally { $("upload").disabled = false; $("upload").textContent = "Upload & index"; }
+};
+
+function addMsg(cls, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + cls; div.dir = "auto"; div.textContent = text;
+  $("chat").appendChild(div); $("chat").scrollTop = $("chat").scrollHeight;
+  return div;
+}
+function alertInChat(text) { addMsg("a", "⚠️ " + text); }
+
+$("askForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $("question").value.trim();
+  if (q.length < 2) return;
+  addMsg("q", q); $("question").value = ""; $("send").disabled = true;
+  const pending = addMsg("a", "…");
+  try {
+    const r = await api("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) });
+    pending.textContent = r.answer;
+    for (const s of r.sources) {
+      const d = document.createElement("div"); d.className = "src"; d.dir = "auto";
+      d.textContent = `[${s.n}] ${s.source}${s.page ? " · p." + s.page : ""} · score ${s.score}`;
+      pending.appendChild(d);
+    }
+    const m = document.createElement("div"); m.className = "meta";
+    m.textContent = `${r.model || "no model call"} · ${r.latency_ms} ms`;
+    pending.appendChild(m);
+  } catch (err) { pending.textContent = "⚠️ " + err.message; }
+  finally { $("send").disabled = false; }
+};
+
+checkHealth(); loadDocs(); setInterval(checkHealth, 15000);
+</script>
+</body>
+</html>
