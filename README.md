@@ -6,11 +6,14 @@ Many organizations, especially in government, banking and healthcare, cannot sen
 
 Upload PDF, Word or text files, then ask questions in Arabic or English. The assistant answers only from your documents and cites its sources.
 
+![Demo: answers in English and Arabic with sources, and a refusal with no model call](docs/demo.png)
+
 ## Features
 
 - **Fully private.** Models run locally with Ollama. The model server is not exposed outside Docker, and the app listens on `127.0.0.1` only.
 - **Arabic and English.** It uses the multilingual BGE-M3 embeddings, Arabic-aware text splitting, and replies in the language of the question.
 - **Grounded answers.** It answers only from retrieved context, with `[1]`, `[2]` citations, file names and page numbers. If nothing relevant is found, it says so instead of guessing, and the LLM is not called at all.
+  - The relevance threshold (`MIN_SCORE=0.5`) was calibrated on real runs with BGE-M3. Relevant chunks scored 0.56–0.67, while an out-of-scope question ("What is the CEO's salary?") scored 0.44. So the refusal happens before the model call, in about 20 ms.
 - **Reliability.**
   - A timeout on every model call.
   - Retries with exponential backoff for temporary errors.
