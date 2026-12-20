@@ -27,7 +27,7 @@ class Settings:
     chunk_size: int = field(default_factory=lambda: int(_env("CHUNK_SIZE", "800")))
     chunk_overlap: int = field(default_factory=lambda: int(_env("CHUNK_OVERLAP", "150")))
     top_k: int = field(default_factory=lambda: int(_env("TOP_K", "4")))
-    min_score: float = field(default_factory=lambda: float(_env("MIN_SCORE", "0.35")))
+    min_score: float = field(default_factory=lambda: float(_env("MIN_SCORE", "0.5")))
 
     # Reliability settings.
     request_timeout: float = field(default_factory=lambda: float(_env("REQUEST_TIMEOUT", "120")))
